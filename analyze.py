@@ -51,7 +51,20 @@ if __name__ == "__main__":
                           columns=["code", "product", "target", "suggestion",
                                    "support", "confidence", "lift", "count"])
     result.to_csv("rules.csv", index=False)
-    print("Eğitim ve test sepetleri:", train.InvoiceNo.nunique(), test.InvoiceNo.nunique())
-    print("Kural:", len(result))
-    print("Testte toplam, öneri verilen, isabet:", evaluate(rules, baskets(test)))
-    print(result.nlargest(3, "count").to_string(index=False))
+    # Aynı test sepetlerinde en popüler üç ürünü öneren referans yöntem.
+    import json
+    test_sets = baskets(test)
+    popular = train.StockCode.value_counts().index[:4]
+    baseline = {x: [(y,) for y in popular if y != x][:3] for x in test.StockCode.unique()}
+    total, covered, hits = evaluate(rules, test_sets)
+    stats = dict(train=train.InvoiceNo.nunique(), test=len(test_sets), total=total,
+                 covered=covered, hits=hits, baseline=evaluate(baseline, test_sets)[2],
+                 monthly=df.groupby(df.InvoiceDate.str[:7]).InvoiceNo.nunique().to_dict())
+    hybrid = {}
+    for x in baseline:
+        ranked = [r[0] for r in rules.get(x, [])[:3]] + [r[0] for r in baseline[x]]
+        hybrid[x] = [(y,) for y in dict.fromkeys(ranked)]
+    stats["hybrid"] = evaluate(hybrid, test_sets)[2]
+    stats["popular"] = [[x, names[x]] for x in popular]
+    with open("metrics.json", "w", encoding="utf-8") as output:
+        json.dump(stats, output, indent=2, default=int)
