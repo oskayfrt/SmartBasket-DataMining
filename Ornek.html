@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartBasket • Sepet analizi</title>
+<style>
+body{margin:0;background:#f4f5ee;color:#163d34;font:16px/1.55 system-ui}main{max-width:850px;margin:5vh auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #b0c2b7;padding-bottom:18px}
+b{font-size:22px;letter-spacing:-1px}small{color:#4b675f}h1{font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-2px}
+select{width:100%;font:inherit;padding:16px;border:1px solid #729388;border-radius:10px;margin:8px 0 22px;color:inherit;background:white}
+article{background:#fff;margin:12px 0;padding:20px;border-radius:14px;border-left:5px solid #2a8167}
+strong{display:block;margin-bottom:10px}span{display:inline-block;margin-right:22px}footer{margin-top:30px}
+</style>
+<main><header><b>SmartBasket</b><small>Örnek · 4 yapay sepet</small></header>
+<h1>Sepete başka ne eklenir?</h1>
+<p id="summary"></p><label for="item">Sepetteki ürün</label><select id="item"></select>
+<section aria-live="polite" id="results"></section>
+<footer><small>Güven, seçtiğin ürünü içeren sepetlerin kaçında önerinin de bulunduğunu gösterir. Destek, iki ürünün tüm sepetlerdeki ortak payıdır. Lift, önerilen ürünün seçilen ürünle birlikte kaç kat daha sık görüldüğünü belirtir. Sepetler AB, AB, A ve C. A kahve, B filtre, C çay.</small></footer></main>
+<script>
+const rules=[{"code": "A", "product": "Kahve", "suggestion": "Filtre", "support": 0.5, "confidence": 0.6666666666666666, "lift": 1.3333333333333333, "count": 2}, {"code": "B", "product": "Filtre", "suggestion": "Kahve", "support": 0.5, "confidence": 1.0, "lift": 1.3333333333333333, "count": 2}];
+const products=new Map(rules.map(r=>[r.code,r.product]));
+const menu=document.querySelector('#item'), section=document.querySelector('#results');
+document.querySelector('#summary').textContent=products.size+' ürün ve '+rules.length+' kural arasından güven oranı en yüksek üç öneriyi keşfet.';
+for(const [code,name] of [...products].sort((a,b)=>a[1].localeCompare(b[1]))) menu.add(new Option(name+' · '+code,code));
+const percent=n=>n.toLocaleString('tr-TR',{style:'percent',maximumFractionDigits:2});
+function show(){
+ section.replaceChildren();
+ for(const r of rules.filter(r=>r.code===menu.value).slice(0,3)){
+ const card=document.createElement('article');
+ for(const [tag,label] of [['strong',r.suggestion],['span','Güven '+percent(r.confidence)],['span','Destek '+percent(r.support)],['span','Lift '+r.lift.toFixed(2)+'×'],['span',r.count+' ortak sepet']]){
+ const el=document.createElement(tag);el.textContent=label;card.append(el)}
+ section.append(card)}
+}
+menu.value=rules.reduce((a,b)=>a.count>b.count?a:b).code;
+menu.onchange=show;show()
+</script></html>
