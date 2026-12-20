@@ -14,17 +14,32 @@ Mart–Ekim 2011 hedef aylarından 8.351 ürün-ay gözlemiyle eğitim yapıldı
 
 | Model | Doğruluk | Makro F1 |
 |---|---:|---:|
-| Random Forest | %30,96 | 0,303 |
+| XGBoost | %55,72 | 0,399 |
+| Random Forest | %55,79 | 0,392 |
 | C4.5 | %29,48 | 0,289 |
 | ID3 | %29,21 | 0,285 |
 | KNN | %28,73 | 0,284 |
-| XGBoost | %27,46 | 0,273 |
 | Gini | %26,85 | 0,264 |
 | Twoing | %26,45 | 0,263 |
 
-Eğitimde en sık görülen sabit sınıfını her ürüne atamak testte %25,77 doğruluk verir. Kasımda 928 ürünün talebi arttı. Modeller bu değişimi yakalamakta zorlandı. Bu deney ticari talep planlaması için yeterli güvenilirlik göstermiyor.
+Eğitimde en sık görülen sabit sınıfını her ürüne atamak testte %25,77 doğruluk verir. Kasımda 928 ürünün talebi arttı. Her ürün için artış tahmini bu ay %62,45 doğruluk ve 0,256 makro F1 verir. İki model de bu sabit artış kuralının doğruluğunun altında kalırken makro F1 açısından daha yüksek puan aldı. Bu deney ticari talep planlaması için yeterli güvenilirlik göstermiyor.
 
-[Python uygulaması](models.py) ilk dört ağaç yönteminde yalnızca eğitim verisinden hesaplanan beşlik dilimleri kullanır. ID3 bilgi kazancını, sadeleştirilmiş C4.5 ortalama kazanç filtresiyle kazanç oranını, ikili karar ağaçları ise Twoing ve Gini ölçütlerini kullanır. Derinlik 6 ile sınırlıdır. C4.5 için sonradan budama uygulanmadı. KNN, Random Forest ve XGBoost eğitim verisiyle standartlaştırılan sürekli girdileri kullanır.
+[Python uygulaması](models.py) ilk dört ağaç yönteminde yalnızca eğitim verisinden hesaplanan beşlik dilimleri kullanır. ID3 bilgi kazancını, sadeleştirilmiş C4.5 ortalama kazanç filtresiyle kazanç oranını, ikili karar ağaçları ise Twoing ve Gini ölçütlerini kullanır. Derinlik 6 ile sınırlıdır. C4.5 için sonradan budama uygulanmadı. KNN eğitim verisiyle standartlaştırılmış girdileri kullanır. Random Forest ve XGBoost için ayrı bir özellik kümesi kullanıldığından tablo algoritma ve özelliklerin ortak etkisini gösterir.
+
+### Random Forest ve XGBoost karşılaştırması
+
+[Hacim senaryoları ve model kodu](demand.py) · [Aylık ölçümler](models.json)
+
+| Model | Temmuz–Ekim ortalama doğruluk | Kasım doğruluk | Kasım makro F1 |
+|---|---:|---:|---:|
+| XGBoost | %41,98 → %48,91 | %27,46 → %55,72 | 0,273 → 0,399 |
+| Random Forest | %40,85 → %49,41 | %30,96 → %55,79 | 0,303 → 0,392 |
+
+Her ayın eğitim penceresi bir önceki ayda biter. İlk sütunda dört aya eşit ağırlık verilir. Her ayda iyileşme yoktur. Örneğin Eylülde XGBoost doğruluğu %37,93'ten %37,55'e düştü. Kasım hataları geliştirme öncesinde incelendiği için sonuçlar geriye dönük ölçümlerdir. Bağımsız doğrulama için yeni bir tam ay gerekir.
+
+Yeni özellikler ürünün geçmiş işlem payını, son 10 gündeki hareketi, aktif günleri ve medyan fiyatı kapsar. Hacim, ay içindeki benzersiz fatura-ürün çiftlerinin sayısıdır. Geçmiş eğitim örneklerinde ürünün pay değişimi korunur ve altı varsayımsal hacim çarpanı ile sınıf etiketleri yeniden üretilir. Bu örnekler yeni gözlem sayılmaz. Testte gerçek talep sınıfları aynen korunur.
+
+Hacim iki ay arka arkaya aynı yönde hareket ettiğinde son iki aylık bileşik büyüme katsayısı 0,70–1,35 aralığına sınırlanır. Aksi durumda 1 kullanılır. Kasım için yalnızca Ağustos–Ekim verileriyle 1,303 katsayısı hesaplandı. Hacim eğiliminin tersine dönmesi tahminleri zayıflatabilir.
 
 ## Ürün segmentasyonu
 

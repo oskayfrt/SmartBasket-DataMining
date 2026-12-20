@@ -5,11 +5,10 @@ import numpy as np
 import pandas as pd
 from scipy.cluster.hierarchy import linkage, cut_tree
 from sklearn.cluster import KMeans
-from sklearn.ensemble import RandomForestClassifier
+from demand import make_data, evaluate_period
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, silhouette_score
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import StandardScaler
-from xgboost import XGBClassifier
 
 
 def impurity(p, kind):
@@ -92,12 +91,14 @@ def run():
         tree = build(encode(x), y, name)
         predictions[name] = [predict(tree, row) for row in encode(test)]
     scale = StandardScaler().fit(x)
-    models = {"KNN": KNeighborsClassifier(21),
-              "Random Forest": RandomForestClassifier(n_estimators=160, min_samples_leaf=6, random_state=42),
-              "XGBoost": XGBClassifier(n_estimators=90, max_depth=4, learning_rate=.06,
-                                        random_state=42, n_jobs=2)}
-    for name, model in models.items():
-        predictions[name] = model.fit(scale.transform(x), y).predict(scale.transform(test)).tolist()
+    knn = KNeighborsClassifier(21).fit(scale.transform(x), y)
+    predictions["KNN"] = knn.predict(scale.transform(test)).tolist()
+    data = make_data(df, table)
+    history = {}
+    for i in range(7, 12):
+        history[table.columns[i]], current = evaluate_period(data, i)
+        print(table.columns[i], history[table.columns[i]], flush=True)
+    predictions.update(current)
     scores = {}
     for name, pred in predictions.items():
         scores[name] = dict(acc=accuracy_score(truth, pred), f1=f1_score(truth, pred, average="macro"),
@@ -109,7 +110,7 @@ def run():
         groups[name] = dict(labels=labels.tolist(), silhouette=silhouette_score(z, labels))
     names = df[df.month < "2011-11"].drop_duplicates("StockCode", keep="last").set_index("StockCode").Description
     products = [[code, names[code], row.tolist()] for code, row in zip(table.index[mask], s[mask])]
-    result = dict(products=products, scores=scores, groups=groups, truth=truth.tolist(),
+    result = dict(products=products, scores=scores, groups=groups, truth=truth.tolist(), history=history,
                   months=list(table.columns), train=len(y), majority=int(np.bincount(y).argmax()))
     Path("models.json").write_text(json.dumps(result, ensure_ascii=False), encoding="utf8")
     print(len(y), len(test), np.bincount(truth), result["majority"])

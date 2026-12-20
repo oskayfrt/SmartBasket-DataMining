@@ -46,7 +46,7 @@ const methods={
 'Gini':'Gini safsızlığını en çok düşüren ikili ayrımı seçer.',
 'KNN':'Standartlaştırılmış veride en yakın 21 gözlemin çoğunluk oyunu kullanır.',
 'Random Forest':'160 karar ağacının olasılık tahminlerini birleştirir.',
-'XGBoost':'90 tur boyunca önceki tahminlerin hatalarından öğrenen ağaçlar ekler.',
+'XGBoost':'100 tur boyunca önceki tahminlerin hatalarından öğrenen ağaçlar ekler.',
 'Single Linkage':'En yakın iki üye arasındaki Öklid uzaklığına göre kümeleri birleştirir.',
 'K-Means':'Ürünleri en yakın dört merkezden birine atar ve merkezleri günceller.',
 'Apriori':'Sık tekil ürünlerden ikili adaylar çıkarır. Destek en az %0,5, güven en az %30 ve lift 1 üzerindedir.'};
@@ -83,12 +83,23 @@ function picker(items,callback,initial){
 }
 const chooser='<article><label for="query">Ürün ara</label><input id="query" type="search" placeholder="Ürün kodu veya adı · 22386"><select id="product" aria-label="Ürün seç"></select></article><div id="output" aria-live="polite"></div>';
 
+function comparison(){
+ const history=Object.entries(db.models.history);
+ if(!history[0][1][model])return '';
+ const rows=history.map(([date,data])=>{
+ const v=data[model];
+ return [date,num(data.size),pct(v.old[0]),pct(v.new[0]),dec(v.old[1]),dec(v.new[1])]
+ });
+ return '<article class="spaced"><h2>'+model+' · Önce ve sonra</h2>'+
+ table(['Ay','Ürün','Eski doğruluk','Yeni doğruluk','Eski F1','Yeni F1'],rows)+
+ '<p>Her ay yalnızca geçmiş verilerle tahmin edildi. F1, üç sınıfın makro ortalamasıdır. Kasım sonuçları geliştirme öncesinde görüldüğü için bu bir geriye dönük karşılaştırmadır.</p></article>';
+}
 function forecast(){
  const s=scores[model];
  $('view').innerHTML=heading('Talep tahmini','Ürün başına sepet sayısındaki değişim · Kasım 2011','7 sınıflandırıcı')+
  '<div class="tabs">'+Object.keys(scores).map(n=>`<button class="${model===n?'active':''}" onclick="model='${n}';forecast()">${n}</button>`).join('')+'</div>'+
- `<div class="pair"><article><h2>${model}</h2><p>${methods[model]}</p>${bar('Doğruluk',s.acc)}${bar('Makro F1',s.f1,'#829fff')}<small>Eğitimde en sık görülen “Sabit” sınıfını her ürüne atamak testte %25,77 doğruluk verir. Kasımda 928 ürünün talebi arttı. Tüm modellerin hata oranı yüksek.</small></article>
- <article><h2>Karışıklık matrisi</h2><small>Satır gerçek sınıfı, sütun tahmini gösterir.</small>${table(['',...labels],s.matrix.map((r,i)=>[labels[i],...r.map((n,j)=>i===j?'<em>'+n+'</em>':n)]))}</article></div>`+chooser;
+ `<div class="pair"><article><h2>${model}</h2><p>${methods[model]}</p>${bar('Doğruluk',s.acc)}${bar('Makro F1',s.f1,'#829fff')}<small>Eğitimde en sık görülen “Sabit” sınıfını her ürüne atamak testte %25,77 doğruluk verir. Kasımda 928 ürünün talebi arttı. Her ürüne artış demek bu ay %62,45 doğruluk, ancak yalnızca 0,256 makro F1 verir.</small></article>
+ <article><h2>Karışıklık matrisi</h2><small>Satır gerçek sınıfı, sütun tahmini gösterir.</small>${table(['',...labels],s.matrix.map((r,i)=>[labels[i],...r.map((n,j)=>i===j?'<em>'+n+'</em>':n)]))}</article></div>`+comparison()+chooser;
  picker(products,i=>{
  const [code,name,series]=products[i];
  $('output').innerHTML=`<div class="pair"><article><h2>${esc(name)}</h2>${chart(series)}</article><article><h2>Kasım sonucu</h2><small>${model} tahmini</small><strong>${labels[s.pred[i]]}</strong><p>Gerçekleşen · ${labels[truth[i]]}</p><strong>${series[10]} → ${series[11]}</strong><p>Ekim → Kasım sepet sayısı</p><small>±%20 aralığı sabit kabul edilir. Kasım değerleri yalnızca değerlendirmede kullanılır.</small></article></div>`
@@ -120,7 +131,7 @@ function basket(){
 }
 function methodology(){
  $('view').innerHTML=heading('Veri ve yöntemler','UCI Online Retail · 541.909 ham satır','10 algoritma')+
- '<article><h2>Deney tasarımı</h2><p>Talep, ürünün geçtiği farklı fatura sayısıdır. Önceki ay en az 10 faturada bulunan ürünler seçildi. Önceki üç ayın sayıları, farkları, oranı ve ortalamasıyla bir sonraki ayın yönü tahmin edildi. Mart–Ekim 2011 dönemindeki 8.351 ürün-ay kaydı eğitim, Kasım 2011 dönemindeki 1.486 ürün test için kullanıldı.</p><p>Kümeleme Ekim sonuna kadarki aylık sayıların logaritmik dönüşümü ve standartlaştırılmasıyla yapıldı. Apriori için ayrı bir zaman ayrımı kullanıldı. 1 Ekim 2011 öncesi 14.201 sepet eğitim, sonraki 5.572 sepet test için ayrıldı.</p></article>'+
+ '<article><h2>Deney tasarımı</h2><p>Talep, ürünün geçtiği farklı fatura sayısıdır. Önceki ay en az 10 faturada bulunan ürünler seçildi. Önceki üç ayın sayıları, farkları, oranı ve ortalamasıyla bir sonraki ayın yönü tahmin edildi. Mart–Ekim 2011 dönemindeki 8.351 ürün-ay kaydı eğitim, Kasım 2011 dönemindeki 1.486 ürün test için kullanıldı.</p><p>Random Forest ve XGBoost ürünün mağaza içindeki payını, son 10 günlük hareketini, aktif günlerini ve fiyatını kullanır. Son iki ay aynı yönde ilerlerse toplam işlem hacminin bileşik eğilimi devam ettirilir. Aksi halde hacim sabit varsayılır.</p><p>Kümeleme Ekim sonuna kadarki aylık sayıların logaritmik dönüşümü ve standartlaştırılmasıyla yapıldı. Apriori için ayrı bir zaman ayrımı kullanıldı. 1 Ekim 2011 öncesi 14.201 sepet eğitim, sonraki 5.572 sepet test için ayrıldı.</p></article>'+
  '<div class="grid">'+Object.entries(methods).map(([n,d])=>`<article><h2>${n}</h2><small>${d}</small></article>`).join('')+'</div>'
 }
 function render(){
