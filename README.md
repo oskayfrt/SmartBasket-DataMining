@@ -1,11 +1,43 @@
-# SmartBasket
+# SmartBasket | Perakende analizi
 
-UCI Online Retail verilerinde birlikte satın alınan ürünleri bulan, ürün araması ve aylık sepet grafiği içeren çevrimdışı öneri uygulaması.
+**[Web sitesini aç](https://oskayfrt.github.io/SmartBasket-DataMining/)** · [Talep tahmini](https://oskayfrt.github.io/SmartBasket-DataMining/#tahmin) · [Kümeleme](https://oskayfrt.github.io/SmartBasket-DataMining/#kume) · [Sepet analizi](https://oskayfrt.github.io/SmartBasket-DataMining/#sepet)
 
-**[Uygulamayı indir](https://raw.githubusercontent.com/oskayfrt/SmartBasket-DataMining/main/SmartBasket.html)** ve dosyayı tarayıcıda aç. Python kurulumu gerekmez. Arama alanına 22386 yazıldığında pembe puantiyeli çantayla birlikte alınan ürünler görünür.
+UCI Online Retail verilerinde ürün talebini, ürün gruplarını ve birlikte satın alma örüntülerini 10 yöntemle inceleyen Türkçe web uygulaması. Python ile üretilmiş tarihsel sonuçlar tarayıcıda etkileşimli olarak keşfedilebilir. Çevrimdışı kullanım için SmartBasket.html dosyasını indirmek yeterlidir.
 
-## Bulgular
+![SmartBasket ekran görüntüsü](preview.png)
 
+## Talep yönü
+
+Talep ölçüsü, ürünün görüldüğü aylık benzersiz fatura sayısıdır. Önceki ay en az 10 faturada yer alan ürünler değerlendirilir. Değişim ±%20 aralığındaysa sabit, bu aralığın dışında düşüş veya artış olarak etiketlenir. Girdi olarak önceki üç ayın sayıları, ardışık farklar, son ayın önceki aya oranı (paydaya 1 eklenir) ve üç aylık ortalama kullanılır.
+
+Mart–Ekim 2011 hedef aylarından 8.351 ürün-ay gözlemiyle eğitim yapıldı. Kasım 2011 için 1.486 üründe tek dönemlik test yapıldı. Eksik Aralık 2011 tahmin deneyine alınmadı.
+
+| Model | Doğruluk | Makro F1 |
+|---|---:|---:|
+| Random Forest | %30,96 | 0,303 |
+| C4.5 | %29,48 | 0,289 |
+| ID3 | %29,21 | 0,285 |
+| KNN | %28,73 | 0,284 |
+| XGBoost | %27,46 | 0,273 |
+| Gini | %26,85 | 0,264 |
+| Twoing | %26,45 | 0,263 |
+
+Eğitimde en sık görülen sabit sınıfını her ürüne atamak testte %25,77 doğruluk verir. Kasımda 928 ürünün talebi arttı. Modeller bu değişimi yakalamakta zorlandı. Bu deney ticari talep planlaması için yeterli güvenilirlik göstermiyor.
+
+[Python uygulaması](models.py) ilk dört ağaç yönteminde yalnızca eğitim verisinden hesaplanan beşlik dilimleri kullanır. ID3 bilgi kazancını, sadeleştirilmiş C4.5 ortalama kazanç filtresiyle kazanç oranını, ikili karar ağaçları ise Twoing ve Gini ölçütlerini kullanır. Derinlik 6 ile sınırlıdır. C4.5 için sonradan budama uygulanmadı. KNN, Random Forest ve XGBoost eğitim verisiyle standartlaştırılan sürekli girdileri kullanır.
+
+## Ürün segmentasyonu
+
+Aralık 2010 – Ekim 2011 aylık sepet sayıları log1p dönüşümünden sonra ay bazında standartlaştırıldı. Aynı 1.486 ürün dört kümeye ayrıldı.
+
+| Yöntem | Küme büyüklükleri | Silüet |
+|---|---|---:|
+| K-Means | 567, 218, 329, 372 | 0,327 |
+| Single Linkage (en yakın komşu) | 1.479, 5, 1, 1 | 0,056 |
+
+Single Linkage zincirleme etkisiyle ürünlerin çoğunu tek kümede topladı. K-Means daha dengeli bir dağılım sağladı.
+
+## Apriori ile sepet analizi
 541.909 satış satırından 19.773 sepet elde edildi. 1 Ekim 2011 öncesindeki 14.201 sepetten 2.385 yönlü kural çıkarıldı. Sonraki 5.572 sepet değerlendirmeye ayrıldı.
 
 | Yöntem | İsabet | İlk üç öneride isabet oranı |
@@ -36,7 +68,8 @@ python -m pip install -r requirements.txt
 python -m unittest
 python prepare.py
 python analyze.py
-python demo.py
+python models.py
+python build_site.py
 ~~~
 
 [Kurallar](rules.csv) · [Test sonuçları](metrics.json) · [Analiz kodu](analyze.py)
@@ -45,3 +78,4 @@ python demo.py
 
 - Daqing Chen (2015), [Online Retail](https://doi.org/10.24432/C5BW33), UCI Machine Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tablo ve grafikler temizlenmiş veriden türetilmiştir.
 - Caner Erden, Python ile Veri Madenciliği, Bölüm 12, Birliktelik Analizleri, s. 303–310.
+

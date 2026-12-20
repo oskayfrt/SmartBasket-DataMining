@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartBasket • Perakende analizi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090f19;color:#eef3fb;font:14px/1.55 "Segoe UI",system-ui,sans-serif;--mint:#50e1bd;--muted:#9baec6;--line:#253247;--panel:#111b2b}
+main,header,footer{max-width:1350px;margin:auto;padding:0 4%}
+header,nav,.row,.brand,.tabs{display:flex;align-items:center;gap:12px}
+header,.row,footer{justify-content:space-between}
+header{height:78px}header a,footer a{color:#c2d3ec;text-decoration:none}
+.brand{font-size:22px;letter-spacing:-1px;font-weight:700}.brand svg{width:36px}
+nav{border-block:1px solid var(--line);overflow:auto;margin-bottom:32px;gap:24px}
+button,select,input{color:inherit;font:inherit;background:#182538;border:1px solid #304259;border-radius:8px;padding:9px 13px;max-width:100%;min-width:0}
+select,input{width:100%}button,select{cursor:pointer}button:hover,button.active{background:#1a3c40;color:var(--mint)}
+nav button{border:0;background:none;white-space:nowrap;border-radius:0;padding:15px 2px;color:var(--muted);border-bottom:2px solid transparent}
+nav button.active{background:none;border-color:var(--mint)}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,3vw,35px);letter-spacing:-1.2px}h2{font-size:17px;letter-spacing:-.35px;margin-bottom:12px}
+small,p,footer,label{color:var(--muted)}small{font-size:13px}p{margin:6px 0 16px}strong{font-size:27px;letter-spacing:-.8px;display:block;font-variant-numeric:tabular-nums}
+.grid,.pair,.four{display:grid;gap:16px;margin:16px 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.four{grid-template-columns:repeat(4,minmax(0,1fr))}.pair{grid-template-columns:minmax(0,1.85fr) minmax(0,1fr)}
+article{background:var(--panel);border:1px solid var(--line);padding:21px;border-radius:15px;min-width:0}
+em,.green{font-style:normal;color:var(--mint)}.tag{color:var(--mint);background:#103531;border:1px solid #20564b;border-radius:30px;padding:5px 11px;white-space:nowrap;font-size:12px}
+.tabs{flex-wrap:wrap;margin:12px 0}.tabs button{font-size:13px;padding:6px 12px}
+.track{height:7px;background:#213047;border-radius:10px;margin:8px 0 18px;overflow:hidden}.track div{background:var(--mint);height:100%;border-radius:10px}
+.plot{width:100%;display:block;margin:8px 0}.plot text{font-size:12px;fill:#a7bad1}.plot circle{cursor:pointer}
+table{border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums}td,th{padding:10px 5px;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}th{font-size:12px;color:#a7bad1}
+.scroll{overflow:auto}.list{max-height:360px;overflow:auto}.list div{padding:9px 0;border-bottom:1px solid var(--line)}
+footer{display:flex;gap:15px;flex-wrap:wrap;padding-block:24px;font-size:12px}
+#product{margin:6px 0 0}.compact{font-size:12px}.spaced{margin:16px 0}.head{margin-bottom:22px}
+@media(max-width:850px){.pair,.grid{grid-template-columns:1fr}.four{grid-template-columns:repeat(2,1fr)}article{padding:15px}.row{flex-wrap:wrap}.four strong{font-size:23px}nav{gap:16px}.plot text{font-size:16px}.head .tag{display:none}header{height:64px}}
+</style></head><body>
+<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#50e1bd" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15H36L31 34H9Z M11 15L17 5M29 15L23 5M16 22V27M24 22V27"/></svg>SmartBasket</div><a href="https://github.com/oskayfrt/SmartBasket-DataMining">GitHub ↗</a></header>
+<main><nav id="nav"></nav><div id="view"></div></main>
+<footer><span>SmartBasket · 10 algoritma · Tarihsel analiz</span><a href="https://doi.org/10.24432/C5BW33">D. Chen · UCI Online Retail · CC BY 4.0 · İşlenmiş veriler ↗</a></footer>
+<script>
+const db=__DATA__, {products,scores,groups,truth}=db.models, stats=db.metrics, rules=db.rules;
+const $=id=>document.getElementById(id), num=n=>n.toLocaleString('tr-TR'), pct=n=>'%'+(100*n).toFixed(2).replace('.',','), dec=n=>n.toFixed(3).replace('.',',');
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const labels=['Düşüş','Sabit','Artış'], months=['Ara','Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+let model='XGBoost', cluster='K-Means', group=0, period=13;
+const tabs=['Genel bakış','Talep tahmini','Kümeleme','Sepet analizi','Yöntemler'];
+const links=['ozet','tahmin','kume','sepet','yontem'];
+const methods={
+'ID3':'Bilgi kazancını en yüksek yapan özelliğe göre çok dallı ayrım yapar.',
+'C4.5':'Ortalama bilgi kazancını karşılayan özellikler arasında kazanç oranını kullanır. Ayrıklaştırılmış girdili, ön budamalı sadeleştirilmiş sürüm.',
+'Twoing':'İki dalın sınıf dağılımları arasındaki farkı ve dal büyüklüklerini birlikte değerlendirir.',
+'Gini':'Gini safsızlığını en çok düşüren ikili ayrımı seçer.',
+'KNN':'Standartlaştırılmış veride en yakın 21 gözlemin çoğunluk oyunu kullanır.',
+'Random Forest':'160 karar ağacının olasılık tahminlerini birleştirir.',
+'XGBoost':'90 tur boyunca önceki tahminlerin hatalarından öğrenen ağaçlar ekler.',
+'Single Linkage':'En yakın iki üye arasındaki Öklid uzaklığına göre kümeleri birleştirir.',
+'K-Means':'Ürünleri en yakın dört merkezden birine atar ve merkezleri günceller.',
+'Apriori':'Sık tekil ürünlerden ikili adaylar çıkarır. Destek en az %0,5, güven en az %30 ve lift 1 üzerindedir.'};
+function heading(title,sub,tag){return `<div class="row head"><div><h1>${title}</h1><small>${sub}</small></div><span class="tag">${tag}</span></div>`}
+function kpi(label,value,extra){return `<article><small>${label}</small><strong>${value}</strong><em class="compact">${extra}</em></article>`}
+function bar(name,value,color='#50e1bd'){return `<div class="row"><span>${name}</span><b>${pct(value)}</b></div><div class="track"><div style="width:${value*100}%;background:${color}"></div></div>`}
+function table(headers,rows){return '<div class="scroll"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function chart(data,start=0){
+ const max=Math.max(...data,1), xy=data.map((v,i)=>[50+580*i/(data.length-1),212-180*v/max]);
+ const path='M'+xy.map(p=>p.join(' ')).join(' L');
+ return `<svg class="plot" viewBox="0 0 660 254" role="img" aria-label="Aylık sepet sayıları"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#44e7bd" stop-opacity=".33"/><stop offset="1" stop-color="#44e7bd" stop-opacity="0"/></linearGradient></defs>
+ ${[0,1,2,3,4].map(i=>`<path d="M50 ${212-45*i}H636" stroke="#29394e" stroke-dasharray="3 4"/><text x="42" y="${216-45*i}" text-anchor="end">${num(Math.round(max*i/4))}</text>`).join('')}
+ <path d="${path} L630 212 H50 Z" fill="url(#fade)"/><path d="${path}" stroke="#50e1bd" stroke-width="3" fill="none"/>
+ ${xy.map(([x,y],i)=>`<text x="${x}" y="238" text-anchor="middle">${months[i+start]}</text><circle cx="${x}" cy="${y}" r="5" fill="${i+start===12?'#f8bc6a':'#50e1bd'}" stroke="#111b2b" stroke-width="2" tabindex="0" onmouseenter="readPoint(this)" onfocus="readPoint(this)" onclick="readPoint(this)" data-info="${months[i+start]} ${i+start?'2011':'2010'} · ${num(data[i])} sepet"/>`).join('')}</svg><small id="point">En yüksek değer · ${num(max)} sepet</small>`
+}
+function readPoint(node){$('point').textContent=node.dataset.info}
+function overview(){
+ const counts=Object.values(stats.monthly);
+ $('view').innerHTML=heading('Perakende genel bakış','1 Aralık 2010 – 9 Aralık 2011','UCI Online Retail')+
+ `<div class="four">${kpi('Toplam sepet',num(stats.train+stats.test),'541.909 ham işlem satırı')}${kpi('Birliktelik kuralları',num(rules.length),'Apriori · ikili ürünler')}${kpi('Tahmin edilen ürün',num(products.length),'Kasım 2011 · 7 model')}${kpi('İlk 3 öneride isabet',pct(stats.hybrid/stats.total),'Apriori + popüler ürünler')}</div>
+ <div class="pair"><article><div class="row"><h2>Aylık sepet hacmi</h2><div class="tabs">${[6,13].map(n=>`<button class="${n===period?'active':''}" onclick="period=${n};overview()">${n===6?'6 ay':'Tümü'}</button>`).join('')}</div></div>${chart(counts.slice(-period),13-period)}<p class="compact">Turuncu nokta yalnızca 1–9 Aralık 2011 dönemini kapsar.</p></article>
+ <article><h2>Öneri performansı</h2><p>İlk üç öneriden en az biri aynı sepette mi?</p>${bar('Karma yöntem',stats.hybrid/stats.total)}${bar('Popüler ürünler',stats.baseline/stats.total,'#819ffe')}${bar('Apriori',stats.hits/stats.total,'#b396fd')}<small>${num(stats.total)} deneme · 5.572 test sepeti</small><div class="spaced"><button onclick="location.hash='sepet'">Ürün önerilerini aç →</button></div></article></div>
+ <article><div class="row"><h2>Talep modelleri</h2><button onclick="location.hash='tahmin'">Tahminleri incele →</button></div>${ranking()}</article>`
+}
+function ranking(){return table(['Model','Doğruluk','Makro F1'],Object.entries(scores).sort((a,b)=>b[1].f1-a[1].f1).map(([n,s])=>[`<button onclick="model='${n}';location.hash='tahmin';forecast()">${n}</button>`,pct(s.acc),dec(s.f1)]))}
+function picker(items,callback,initial){
+ function filter(){
+ const q=$('query').value.toUpperCase().trim(), select=$('product');select.replaceChildren();
+ for(const [i,[code,name]] of items.entries())if((code+' '+name).toUpperCase().includes(q))select.add(new Option(code+' · '+name,i));
+ if(!q&&initial>=0)select.value=initial;
+ select.onchange=()=>{if(select.value==='')$('output').textContent='Eşleşen ürün bulunamadı.';else callback(+select.value)};select.onchange()
+ }
+ $('query').oninput=filter;filter()
+}
+const chooser='<article><label for="query">Ürün ara</label><input id="query" type="search" placeholder="Ürün kodu veya adı · 22386"><select id="product" aria-label="Ürün seç"></select></article><div id="output" aria-live="polite"></div>';
+
+function forecast(){
+ const s=scores[model];
+ $('view').innerHTML=heading('Talep tahmini','Ürün başına sepet sayısındaki değişim · Kasım 2011','7 sınıflandırıcı')+
+ '<div class="tabs">'+Object.keys(scores).map(n=>`<button class="${model===n?'active':''}" onclick="model='${n}';forecast()">${n}</button>`).join('')+'</div>'+
+ `<div class="pair"><article><h2>${model}</h2><p>${methods[model]}</p>${bar('Doğruluk',s.acc)}${bar('Makro F1',s.f1,'#829fff')}<small>Eğitimde en sık görülen “Sabit” sınıfını her ürüne atamak testte %25,77 doğruluk verir. Kasımda 928 ürünün talebi arttı. Tüm modellerin hata oranı yüksek.</small></article>
+ <article><h2>Karışıklık matrisi</h2><small>Satır gerçek sınıfı, sütun tahmini gösterir.</small>${table(['',...labels],s.matrix.map((r,i)=>[labels[i],...r.map((n,j)=>i===j?'<em>'+n+'</em>':n)]))}</article></div>`+chooser;
+ picker(products,i=>{
+ const [code,name,series]=products[i];
+ $('output').innerHTML=`<div class="pair"><article><h2>${esc(name)}</h2>${chart(series)}</article><article><h2>Kasım sonucu</h2><small>${model} tahmini</small><strong>${labels[s.pred[i]]}</strong><p>Gerçekleşen · ${labels[truth[i]]}</p><strong>${series[10]} → ${series[11]}</strong><p>Ekim → Kasım sepet sayısı</p><small>±%20 aralığı sabit kabul edilir. Kasım değerleri yalnızca değerlendirmede kullanılır.</small></article></div>`
+ },products.findIndex(p=>p[0]==='22386'))
+}
+function clusters(){
+ const g=groups[cluster], sizes=[0,1,2,3].map(i=>g.labels.filter(x=>x===i).length);
+ const members=products.filter((p,i)=>g.labels[i]===group).sort((a,b)=>b[2][10]-a[2][10]);
+ $('view').innerHTML=heading('Ürün kümeleri','Aralık 2010 – Ekim 2011 · Aylık sepet profilleri','4 küme')+
+ '<div class="tabs">'+Object.keys(groups).map(n=>`<button class="${cluster===n?'active':''}" onclick="cluster='${n}';group=0;clusters()">${n}</button>`).join('')+'</div>'+
+ `<div class="pair"><article><h2>${cluster}</h2><p>${methods[cluster]}</p>${sizes.map((n,i)=>bar('Küme '+(i+1)+' · '+num(n)+' ürün',n/products.length,i===group?'#50e1bd':'#829fff')).join('')}</article>
+ <article><small>Silüet skoru</small><strong>${dec(g.silhouette)}</strong><p>−1 ile 1 arasında ölçülür. Yüksek değer, kümelerin daha iyi ayrıldığına işaret eder.</p><small>${cluster==='Single Linkage'?'1.479 ürün tek bir kümede birleşti. Zincirleme etkisi nedeniyle bu ayrım ürün segmentasyonu için zayıf.':'K-Means daha dengeli gruplar üretti. Kümeler kısmen örtüşüyor.'}</small></article></div>
+ <article><h2>Küme üyeleri</h2><div class="tabs">${sizes.map((n,i)=>`<button class="${i===group?'active':''}" onclick="group=${i};clusters()">Küme ${i+1} · ${n}</button>`).join('')}</div>
+ <div class="list">${table(['Ürün','Eylül','Ekim'],members.map(([c,n,s])=>[esc(c+' · '+n),s[9],s[10]]))}</div></article>`
+}
+function basket(){
+ $('view').innerHTML=heading('Birlikte alınan ürünler','Eğitim dönemi · Aralık 2010 – Eylül 2011','Apriori')+chooser+
+ '<article><h2>Öneri ölçütleri</h2><p>Güven, seçilen ürünün sepetlerinde önerinin görülme oranıdır. Destek, ikilinin tüm eğitim sepetlerindeki payıdır. Lift, önerinin seçilen ürünle kaç kat daha sık görüldüğünü belirtir.</p><small>Eksik öneriler popüler ürünlerle tamamlanır. Arama yalnızca kural bulunan başlangıç ürünlerini içerir.</small></article>';
+ const items=[...new Map(rules.map(r=>[r.code,r.product]))];
+ picker(items,i=>{
+ const code=items[i][0], cards=[], used=new Set([code]);
+ for(const r of rules.filter(r=>r.code===code).slice(0,3)){
+ used.add(r.target);cards.push(`<article><em>Apriori · ${r.count} ortak sepet</em><h2 class="spaced">${esc(r.suggestion)}</h2>${bar('Güven',r.confidence)}<small>Destek ${pct(r.support)} · Lift ${dec(r.lift)}</small></article>`)}
+ for(const [c,n] of stats.popular){
+ if(cards.length===3)break;
+ if(!used.has(c))cards.push(`<article><em>Popüler ürün</em><h2 class="spaced">${esc(n)}</h2><small>Eğitim dönemindeki sepet sayısına göre eklenmiştir.</small></article>`)}
+ $('output').innerHTML='<div class="grid">'+cards.join('')+'</div>'
+ },items.findIndex(p=>p[0]==='22386'))
+}
+function methodology(){
+ $('view').innerHTML=heading('Veri ve yöntemler','UCI Online Retail · 541.909 ham satır','10 algoritma')+
+ '<article><h2>Deney tasarımı</h2><p>Talep, ürünün geçtiği farklı fatura sayısıdır. Önceki ay en az 10 faturada bulunan ürünler seçildi. Önceki üç ayın sayıları, farkları, oranı ve ortalamasıyla bir sonraki ayın yönü tahmin edildi. Mart–Ekim 2011 dönemindeki 8.351 ürün-ay kaydı eğitim, Kasım 2011 dönemindeki 1.486 ürün test için kullanıldı.</p><p>Kümeleme Ekim sonuna kadarki aylık sayıların logaritmik dönüşümü ve standartlaştırılmasıyla yapıldı. Apriori için ayrı bir zaman ayrımı kullanıldı. 1 Ekim 2011 öncesi 14.201 sepet eğitim, sonraki 5.572 sepet test için ayrıldı.</p></article>'+
+ '<div class="grid">'+Object.entries(methods).map(([n,d])=>`<article><h2>${n}</h2><small>${d}</small></article>`).join('')+'</div>'
+}
+function render(){
+ const i=Math.max(0,links.indexOf(location.hash.slice(1)));
+ $('nav').innerHTML=tabs.map((t,j)=>`<button class="${i===j?'active':''}" onclick="location.hash='${links[j]}'">${t}</button>`).join('');
+ [overview,forecast,clusters,basket,methodology][i]();window.scrollTo(0,0)
+}
+window.onhashchange=render;render()
+</script></body></html>
